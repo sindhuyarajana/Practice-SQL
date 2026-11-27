@@ -102,3 +102,42 @@ SELECT
 FROM orders
 GROUP BY customer_id
 ORDER BY customer_id;
+
+#Find the second-highest revenue generating customer in each city
+WITH customer_revenue AS(
+	SELECT 
+		c.customer_id,
+        c.customer_name,
+        c.city,
+        SUM(oi.quantity * oi.unit_price *(1 - oi.discount_pct / 100)) AS total_revenue
+	FROM customers c
+    INNER JOIN orders o 
+		ON c.customer_id = o.customer_id
+	INNER JOIN order_items oi
+		ON o.order_id = oi.order_id
+	WHERE o.order_status = 'Delivered'
+	GROUP BY 
+		c.customer_id,
+        c.customer_name,
+        c.city
+	),
+    ranked_revenue AS(
+		SELECT 
+			customer_id,
+            customer_name,
+            city,
+            total_revenue,
+            DENSE_RANK() OVER(
+				PARTITION BY city
+                ORDER BY total_revenue DESC)AS revenue_rank
+		FROM customer_revenue
+	)
+SELECT 
+	customer_id,
+    customer_name,
+    city,
+    total_revenue,
+    revenue_rank
+FROM ranked_revenue
+WHERE revenue_rank = 2
+ORDER BY city;
