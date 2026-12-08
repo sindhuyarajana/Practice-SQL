@@ -1,0 +1,77 @@
+#BUSINESS SCENARIO:
+#The marketing team wants to understand customer spending behaviour so they can create targated marketing campaigns.
+#THEY WANT A REPORT SHOWING:
+#1. Total spending by each customer.
+#2. Total number of sucessfil orders by each customers.
+#3. Customer segment based on total spending.
+#BUSINESS RULES:
+# Spending greater than or equal to 50000 ---> High Value
+# Spending between 20000 and 49999 ---> Medium Value
+# Spending below 20000 ---> Low Value
+SELECT 
+    c.customer_id,
+    c.customer_name,
+
+    IFNULL(
+        SUM(
+            CASE
+                WHEN o.order_status = 'Delivered'
+                 AND pa.payment_status = 'Paid'
+                THEN oi.quantity * p.unit_price *
+                     (1 - oi.discount_pct / 100)
+                ELSE 0
+            END
+        ), 0
+    ) AS total_spending,
+
+    COUNT(
+        DISTINCT CASE
+            WHEN o.order_status = 'Delivered'
+             AND pa.payment_status = 'Paid'
+            THEN o.order_id
+        END
+    ) AS total_orders,
+
+    CASE
+        WHEN SUM(
+            CASE
+                WHEN o.order_status = 'Delivered'
+                 AND pa.payment_status = 'Paid'
+                THEN oi.quantity * p.unit_price *
+                     (1 - oi.discount_pct / 100)
+                ELSE 0
+            END
+        ) >= 50000
+        THEN 'High Value'
+
+        WHEN SUM(
+            CASE
+                WHEN o.order_status = 'Delivered'
+                 AND pa.payment_status = 'Paid'
+                THEN oi.quantity * p.unit_price *
+                     (1 - oi.discount_pct / 100)
+                ELSE 0
+            END
+        ) >= 20000
+        THEN 'Medium Value'
+
+        ELSE 'Low Value'
+    END AS customer_segment
+
+FROM customers c
+
+LEFT JOIN orders o
+    ON c.customer_id = o.customer_id
+
+LEFT JOIN payments pa
+    ON o.order_id = pa.order_id
+
+LEFT JOIN order_items oi
+    ON o.order_id = oi.order_id
+
+LEFT JOIN products p
+    ON oi.product_id = p.product_id
+
+GROUP BY
+    c.customer_id,
+    c.customer_name;
