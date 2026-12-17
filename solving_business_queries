@@ -75,3 +75,77 @@ LEFT JOIN products p
 GROUP BY
     c.customer_id,
     c.customer_name;
+
+
+#Business scenario
+#An e-commerce company's marketing team wants to identify customers who spend more than the average customer.
+
+#They want to create a special campaign for customers whose spending is above the overall customer average.
+#Task
+#Write a SQL query to identify customers whose total spending is greater than the average spending per customer.
+
+SELECT
+    customer_totals.customer_id,
+    customer_totals.customer_name,
+    customer_totals.total_spending
+FROM (
+    SELECT
+        c.customer_id,
+        c.customer_name,
+        IFNULL(
+            SUM(
+                CASE
+                    WHEN o.order_status = 'Delivered'
+                     AND pa.payment_status = 'Paid'
+                    THEN oi.quantity * p.unit_price *
+                         (1 - oi.discount_pct / 100)
+                    ELSE 0
+                END
+            ), 0
+        ) AS total_spending
+
+    FROM customers c
+    LEFT JOIN orders o
+        ON c.customer_id = o.customer_id
+    LEFT JOIN order_items oi
+        ON o.order_id = oi.order_id
+    LEFT JOIN products p
+        ON oi.product_id = p.product_id
+    LEFT JOIN payments pa
+        ON o.order_id = pa.order_id
+
+    GROUP BY
+        c.customer_id,
+        c.customer_name
+) AS customer_totals
+
+WHERE customer_totals.total_spending > (
+    SELECT AVG(customer_totals_2.total_spending)
+    FROM (
+        SELECT
+            c.customer_id,
+            IFNULL(
+                SUM(
+                    CASE
+                        WHEN o.order_status = 'Delivered'
+                         AND pa.payment_status = 'Paid'
+                        THEN oi.quantity * p.unit_price *
+                             (1 - oi.discount_pct / 100)
+                        ELSE 0
+                    END
+                ), 0
+            ) AS total_spending
+
+        FROM customers c
+        LEFT JOIN orders o
+            ON c.customer_id = o.customer_id
+        LEFT JOIN order_items oi
+            ON o.order_id = oi.order_id
+        LEFT JOIN products p
+            ON oi.product_id = p.product_id
+        LEFT JOIN payments pa
+            ON o.order_id = pa.order_id
+
+        GROUP BY c.customer_id
+    ) AS customer_totals_2
+);
