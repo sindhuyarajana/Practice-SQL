@@ -149,3 +149,29 @@ WHERE customer_totals.total_spending > (
         GROUP BY c.customer_id
     ) AS customer_totals_2
 );
+#Business scenario
+#Imagine you're working as a Data Analyst for an e-commerce company.
+#The Category Manager wants to understand which product categories generate the highest revenue.
+#They ask you to prepare a report showing the revenue and number of orders for each product category.
+
+WITH highest_revenue AS(
+	SELECT p.category,
+	       SUM(oi.quantity * p.unit_price *(1 - oi.discount_pct / 100)) AS total_revenue,
+           COUNT(DISTINCT o.order_id) AS total_orders
+	FROM products p
+    INNER JOIN order_items oi
+		ON p.Product_ID = oi.product_id
+	INNER JOIN orders o
+		ON oi.order_id = o.order_id
+    INNER JOIN payments pa
+		ON o.order_id = pa.order_id
+	WHERE o.order_status = 'Delivered'
+		 AND pa.payment_status = 'Paid'
+	GROUP BY p.category
+    )
+SELECT *,
+	 DENSE_RANK() OVER (
+        ORDER BY total_revenue DESC
+    ) AS revenue_rank
+FROM revenue
+ORDER BY total_revenue DESC;
