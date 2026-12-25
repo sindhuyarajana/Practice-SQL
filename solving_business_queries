@@ -175,3 +175,30 @@ SELECT *,
     ) AS revenue_rank
 FROM highest_revenue
 ORDER BY total_revenue DESC;
+
+#Business scenario
+#An e-commerce company's marketing team wants to identify customers who have made multiple successful purchases.
+#They want to understand customer loyalty and find potential repeat customers for targeted marketing campaigns.
+#Return only customers who have placed at least 2 qualifying orders.
+WITH repeat_customers AS(
+	SELECT c.customer_id,
+		   c.customer_name,
+           COUNT(DISTINCT o.order_id)AS total_orders,
+           SUM(oi.quantity * p.unit_price *(1 - oi.discount_pct / 100))AS  total_spending
+	FROM customers c
+    INNER JOIN  orders o 
+		ON c.customer_id = o.customer_id
+	INNER JOIN order_items oi
+		ON o.order_id = oi.order_id
+	INNER JOIN products p
+		ON oi.product_id = p.product_id
+	INNER JOIN payments pa 
+		ON o.order_id = pa.order_id
+	WHERE o.order_status = 'Delivered'
+		AND pa.payment_status = 'Paid'
+	GROUP BY c.customer_id,
+		     c.customer_name
+	)
+SELECT *
+FROM repeat_customers
+WHERE total_orders >= 2;
