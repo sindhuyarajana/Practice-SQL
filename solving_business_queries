@@ -202,3 +202,58 @@ WITH repeat_customers AS(
 SELECT *
 FROM repeat_customers
 WHERE total_orders >= 2;
+
+
+#The Category Manager wants to identify the most profitable products in each category to make better product and pricing decisions.
+#Business requirements
+#Your task is to calculate:
+#1. product_id
+#2. product_name
+#3. category
+#. total_revenue
+#5. total_cost
+#6. total_profit
+#7. profit_rank (within each category)
+
+WITH product_profit AS(
+	SELECT p.product_id,
+		   p.product_name,
+           p.category,
+           SUM(
+				CASE 
+					WHEN o.order_status = 'Delivered'
+                    AND pa.payment_status = 'Paid'
+                    THEN oi.quantity * p.unit_price *(1 - oi.discount_pct / 100)
+                    ELSE 0
+				END)AS total_revenue,
+			SUM(
+				CASE
+					WHEN o.order_status = 'Cancelled'
+                    THEN oi.quantity * p.unit_price *(1- oi.discount_pct / 100)
+                    ELSE 0
+				END)AS cancelled_order_value,
+			SUM(
+				CASE 
+					WHEN o.order_status = 'Delivered'
+                    AND pa.payment_status = 'Paid'
+                    THEN oi.quantity * p.cost_price
+                    ELSE 0
+				END)AS total_cost
+	FROM products p
+	INNER JOIN order_items oi
+		ON p.product_id = oi.product_id
+	INNER JOIN orders o
+		ON oi.order_id = o.order_id
+	INNER JOIN payments pa 
+		ON o.order_id = pa.order_id
+	GROUP BY p.Product_ID,
+			 p.product_name,
+             p.category
+	)
+    SELECT *,
+		   total_revenue - total_cost AS total_profit,
+           DENSE_RANK() OVER(
+			PARTITION BY category
+            ORDER BY (total_revenue - total_cost) DESC
+            )AS profit_rank
+	FROM product_profit;
